@@ -1,0 +1,22 @@
+@source "../www/demo_hospitality.html";
+@source "../www/demo-login.html";
+@source "../public/js/landing.js";
+@source "../public/js/demo-login.js";
+
+#demo-landing,
+#demo-login {
+  --q-purple: #453d89;
+  --q-magenta: #c8499a;
+  --q-gradient: linear-gradient(105deg, #453d89 0%, #c8499a 100%);
+  --q-gradient-soft: linear-gradient(135deg, rgba(69, 61, 137, 0.12), rgba(200, 73, 154, 0.14));
+  --q-deep: #301044;
+  --q-purple-50: #f3f1fa;
+  --q-purple-100: #e5e0f4;
+  --q-purple-900: #332b66;
+  --q-ink: #292132;
+  --q-muted: #75657d;
+  --q-text: #292132;
+  --q-border: #e7ddf0;
+  --q-bg: #f7f4f8;
+  --q-pink-soft: #fdf2f8;
+}

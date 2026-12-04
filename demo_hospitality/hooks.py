@@ -8,7 +8,18 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["kamra", "hospitality_custom"]
+before_install = "demo_hospitality.install.before_install"
+after_install = "demo_hospitality.install.after_install"
+home_page = "demo_hospitality"
+website_route_rules = [
+	{"from_route": "/", "to_route": "demo_hospitality"},
+	{"from_route": "/demo-login", "to_route": "demo-login"},
+]
+# web_include_css = "/assets/demo_hospitality/css/login-demo.css"
+# web_include_js = "/assets/demo_hospitality/js/login-demo.js"
+before_request = ["demo_hospitality.demo.block_hotel_admin_desk", "demo_hospitality.demo.redirect_demo_login"]
+on_login = ["demo_hospitality.demo.mark_demo_login"]
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
