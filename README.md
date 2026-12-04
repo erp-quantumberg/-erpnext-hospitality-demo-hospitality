@@ -1,187 +1,190 @@
 # Demo Hospitality
 
-Demo Hospitality provides a Quantumberg-branded public landing page and the demo credentials layer for a Kamra PMS demo site. It does not replace the branding, URL alias or login implementation already supplied by `hospitality_custom`.
+A **Frappe v16 app** (`app_name = "demo_hospitality"`, `app_title = "Demo Hospitality"`, version `0.1.0`, MIT) that sits on top of **Kamra PMS** (`apps/kamra`, Apache-2.0, v2.8.4) and **`hospitality_custom`**. It is **not** a hotel PMS itself and **not** a replacement for Kamra's branding, URL alias, or login. Everything it does lives in `apps/demo_hospitality`; `apps/kamra`, `apps/custom_login`, `apps/hospitality_custom`, and every other app are never modified.
 
-## Requirements
+**Publisher:** Vaibhav Hirgond. **Repository app folder:** `demo_hospitality` (installed folder name from `app_name`). **Required apps:** `["kamra", "hospitality_custom"]`. **Install order:** `payments → kamra → hospitality_custom → demo_hospitality` (and optional `custom_login`, after `hospitality_custom`, for branded `/login`). `before_install` refuses install if `kamra` or `hospitality_custom` can't be found; `after_install` calls `create_demo_users()` **only if** `demo_hospitality_enabled` is on.
 
-Install applications in this order:
+**App description:** "Quantumberg demo landing page and demo login for the Kamra-based hospitality platform."
 
-1. `payments`
-2. `kamra`
-3. `hospitality_custom`
-4. `demo_hospitality`
+---
 
-`demo_hospitality` declares `kamra` and `hospitality_custom` as required apps and stops at before-install if either package is unavailable.
+## 1. What it is for
 
-## Demo safety
+`demo_hospitality` turns a **disposable, throwaway Kamra site** into a sales / sandbox / training demo:
 
-Set the site flag only on a disposable demo site:
+1. **Public landing page at `/`** (`website_route_rules` `/`→`demo_hospitality`, `home_page="demo_hospitality"`, standalone full HTML, `no_cache`): a Quantumberg-branded marketing page (hero, features, explore grid, CTA, footer) that links guests/staff into Kamra. It **never** shows demo credentials; `context.demo_enabled` + `demo_roles` are gated on `demo_hospitality_enabled`, and when off `demo_roles` is empty.
+2. **One-tap demo login at `/demo-login`** (`website_route_rules` `/demo-login`→`demo-login`, standalone, `no-store`, `Pragma: no-cache`): six fixed demo roles, each signing in server-side; a "basic `/login`" fallback when off; redirect back to the app.
+3. **Demo account seeding**: creates/updates exactly six demo Frappe users + one `User Permission`, restricted to a `Quantumberg Demo Palace` property (or first `Property`), reversible by disabling; never on a real hotel site.
+4. **Safe logout → `/demo-login`** for the six demo accounts, with a short-lived marker cookie, login-alias redirect, and rate limiting.
+5. **Kamra + `hospitality_custom` glue**: leaves `/login` to `custom_login`; reads `hospitality_custom.alias_disabled()` to choose `/qdynamics-hospitality` vs `/kamra`; `_deep_display_path` re-attaches `redirect-to`; never injects demo buttons into `/login`.
+
+Everything is gated by one site flag `demo_hospitality_enabled`, which is **off by default** (`demo_enabled()` requires the key to exist and not be an off-value).
+
+---
+
+## 2. Hard safety rules (never relax)
+
+- **Only ever enable on a disposable demo site.** `demo_hospitality_enabled` must **never** be set on a site containing real hotel data or reachable by untrusted people. When off, no demo accounts, no demo roles returned, `/demo-login`→`/login`, nothing seeded.
+- **Off-values** (`is_off_value`/`_is_off_value`, case-insensitive): `None`, missing, `0`, `0.0`, `"0"`, `""`, `"false"`, `"no"`, `"off"`, `False`. Missing or off = app off. Any other value = on (still only enable on demos).
+- **`set-config` reads `frappe/installer.py::update_site_config`** (not re-stated semantics; just Frappe's own): value `"0"→0`, `"1"→1`, `"false"→False`, `"true"→True`, `"None"` removes the key; `--parse` `ast.literal_eval`. The flag itself reads `frappe.local.conf`, falls back `False` when `conf is None`.
+- **No secrets are printed.** This README and the app never print passwords, keys, cookies, or session secrets. Demo passwords live **only** in `demo_hospitality/accounts.py` (`DEMO_ACCOUNTS`) and are applied server-side; they are not echoed by endpoints, logs, or docs. `get_demo_accounts` *does* return demo passwords to an allow-guest endpoint, but **only when `demo_hospitality_enabled` is on** on a demo site (Kamra-parity one-tap login; see §7), never otherwise, and only for the six fixed demo accounts. `get_demo_roles` returns only `role_id`, `label`, `capability`. `demo_login` does not log passwords. **No real credentials; no non-demo account is ever touched.**
+- **`demo_login` hardening:** `@frappe.whitelist(allow_guest=True)` + `@rate_limit(limit=10, seconds=60)`; only the six known `role_id`s; `PermissionError` if disabled / unknown role; `ValidationError` if not seeded; `manager.login_as(email)` then `frappe.db.commit()`; redirect `/qdynamics-hospitality` (or `/kamra` if `alias_disabled()`).
+- **`validate_redirect_target`** for `/demo-login` `redirect-to`/`redirect_to`: `MAX_REDIRECT_LENGTH=2048`; rejects non-string/empty, `%2f`/`%5c`, not starting `/`, `//`, backslash (`\\`), `unquote` failure, decoded `\\`/`//`, `http:`/`https:`/`javascript:`, anything not `/qdynamics-hospitality` or `/kamra` (exact or `/...`); falls back `default_redirect_target()` (`/qdynamics-hospitality`, or `/kamra` if `alias_disabled()`).
+- **`block_hotel_admin_desk`** (`before_request`): the **`gm@demo.local`** (Hotel Admin demo) user gets `frappe.PermissionError` on `/desk`, `/app`, `/app/...`. (`Hotel Admin` role normally has Desk; this is enforced only for this one demo user, in-app, not by Kamra.)
+- **Hotel Admin demo = `Website User`, no API key.** `gm@demo.local` is created `user_type="Website User"`, `api_key=""`, and `frappe.db.set_value(...,"user_type","Website User")`. Others `System User`. `send_welcome_email=0`. Roles reset each run; `User Permission` `allow=Property`, `apply_to_all_doctypes=1`, `for_value=<demo property>`.
+- **No Kamra edits.** It calls Kamra APIs (`LoginManager`, `Property`, `User`, `User Permission`, `frappe.whitelist`), reads `kamra`/`hospitality_custom`, and can call optional `kamra.scripts.seed_demo.execute` / `kamra.scripts.seed_users.execute` (Kamra's own idempotent seeds, **not run here**). It patches/re-serves no Kamra code. No `apps/kamra` file is created/edited. 
+- **No DB writes happen by installing the app** unless `demo_hospitality_enabled` is on at `after_install`. `create_demo_users`/`remove_demo_users` themselves write (that's their purpose) but require `demo_enabled()`.
+- **No `set-config`, `migrate`, `install-app`, `bench build`, `bench restart`, `git add/commit/push`, … are run by the app.** (Documented commands are for the user.)
+
+---
+
+## 3. Feature inventory
+
+### Landing page `/`
+- `www/demo_hospitality.py::get_context`, `www/demo_hospitality.html`. **Standalone** (contains `</body>`, no `{% extends %}`; `frappe.website` won't wrap `templates/web.html`/`base.html`). No Frappe navbar, no "Home / Login" breadcrumb, no "Powered by ERPNext", no web container/grey box. Full-bleed header/hero/CTA/footer, `max-width:1280px`.
+- `context.title = "Quantumberg Hospitality | Demo"`, `context.description = "Explore a live Quantumberg hospitality sample hotel: reservations, folios, GST billing, housekeeping, restaurant POS and revenue reporting."`, `no_cache=1`, `context.no_cache`.
+- **Hero** `hero-dashboard` image (`find_screen_image`, `.png`/`.webp`, case-insensitive, `FALLBACK_SIZE=(1600,1000)`, `image_size`/`_png_size`/`_webp_size` reads real PNG/WebP header, `@lru_cache(maxsize=256)`, `hero_asset_version=mtime`, `hero_width/height`, placeholder fallback). 
+- **Explore grid tiles** (`context.tiles`, 11): `tape-chart`, `direct-booking`, `reservation-360`, `gst-invoice`, `reports`, `guest-journey`, `restaurant-pos`, `housekeeping-laundry`, `laundry-console`, `self-checkin`. Each has `name`, `title`, `description`, `staff_route`, `guest_route`, `file_name`, `file_exists`, `width`, `height`, `asset_version`. Staff routes go to **`/qdynamics-hospitality/...`** (`/calendar`, `/reservations`, `/billing`, `/reports`, `/guests`, `/pos`, `/housekeeping-board`, `/laundry`); guest routes `/kamra/book`, `/kamra/checkin`. Image `?v=` cache version = `mtime`. `landing.js` / `landing.css`. 
+- **Logos:** `quantumberg-mark.png` (446×461), `quantumberg-logo.png` (1307×312), `quantumberg-logo-520.png` (520×124); header/footer logos link `/`, accessible name "Quantumberg Hospitality, back to top"; landing Home links scroll to top, clear hash, focus main heading; visible focus style. `public/images/README.txt`, `public/images/screens/`. 
+- **No demo table on landing** (§1). 
+
+### `/demo-login`
+- `www/demo_login.py::get_context`, `www/demo-login.html`, `public/js/demo-login.js`, `public/css/demo-login.css`. **Standalone**. `Cache-Control: no-store`, `Pragma: no-cache`, `no_cache`. 
+- **Six role cards** (`DEMO_ACCOUNTS`): `role_id`, `label`, `capability`, `email`. **Typed credentials POST** + **role buttons**. `context.demo_accounts`, `context.redirect_target`, `context.demo_enabled`. `quantumberg-logo-520.png` `width`/`height`/`srcset`/`?v=`. 
+- **Login hook `on_login=demo_hospitality.demo.mark_demo_login`.** Server-side sets `demo_hospitality_session=1`, `max_age=14400` (4h), `samesite="Lax"`, `Path=/`, for the six demo emails; **non-demo** logged-in user clears it; Guest untouched; `cookie_manager`. 
+- **Sign-out returns to `/demo-login`** (`redirect_demo_login` `before_request`, plus cached-JS-independent server marker from `mark_demo_login`). `_demo_login_paths=("/login","/kamra/login","/qdynamics-hospitality/login")`, GET only, Guest only, `demo_enabled`, marker `demo_hospitality_session=1`, `_demo_logout_pending` cache `demo_hospitality_logout_pending` (`expires`, `expires_in_sec=5`) + `_is_login_duplicate` (Referer ends `/login`, strip query + trailing `/`). Target `/demo-login`, or `/demo-login?redirect-to=<kept deep display path>`; `kept=_deep_display_path(redirect-to)` (only `/qdynamics-hospitality...`, not root `/qdynamics-hospitality`/`/kamra`). Clears marker `Set-Cookie ...Max-Age=0; SameSite=Lax`. 
+- **`/demo-login` flag off:** `demo_enabled()` false → `302 /login` + original `query_string`, no demo creds. Non-Guest already logged in → `302` to validated target. 
+- **`/login` not touched:** no `web_include_*`, no injected buttons; `/login` owned by `custom_login` + `hospitality_custom`. `/kamra/login` + `/qdynamics-hospitality/login`→`/login?redirect-to=...` by `hospitality_custom`; this app only uses that in `_demo_login_paths`. 
+- **`default_redirect_target`** + `alias_disabled()`. **`demo-login.js`** does `history.replaceState` (not `pushState`) + safe target; `login-demo.js` retained unused; `Cache-Control`. **Redirect safety** §2. 
+
+### Public APIs (`frappe.whitelist(allow_guest=True)`)
+| Method | Returns |
+|---|---|
+| `demo_hospitality.api.get_demo_roles` | `[]` if off; else `[{role_id,label,capability}]`. |
+| `demo_hospitality.api.demo_login(role_id)` | `accounts_api.demo_login`. `@rate_limit(10,60)`. |
+| `demo_hospitality.accounts_api.get_demo_accounts` | `[]` if off; else `[{role_id,label,email,password,capability}]` for the six fixed accounts only (demo site only; see §2). |
+| `demo_hospitality.accounts_api.demo_login(role_id)` | see above; `@rate_limit(10,60)`. |
+| `demo_hospitality.accounts_api.fresh_accounts` | reload `demo_hospitality.accounts`.DEMO_ACCOUNTS; `find_account`. |
+| `demo_hospitality.accounts_api.is_off_value` / `demo_enabled` / `find_account`. | helpers. |
+
+### Account seeding (`demo_hospitality.demo`, requires `demo_hospitality_enabled`)
+- `create_demo_users()`: creates/updates exactly six users; `enabled=1`; resets roles; `System User` (or `Website User` for `gm@demo.local`); `send_welcome_email=0`; `update_password(...logout_all_sessions=False)`; `gm@...` `api_key=""`; **`User Permission` `Property`→`Quantumberg Demo Palace`** (or first `Property`, else `frappe.throw("The demo property is not available.")`, `DoesNotExistError`-safe `get_property_name`); `frappe.db.commit()`; returns `{created,updated,property}`. `after_install` calls it only if `demo_enabled()`. 
+- `remove_demo_users()`: `enabled=0`, delete `User Permission` `allow=Property`, commit, `{disabled}`; not uninstall. 
+- **`get_property_name()`** `Quantumberg Demo Palace` then any first `Property`. 
+
+### Six demo accounts (`demo_hospitality/accounts.py::DEMO_ACCOUNTS`, `role_id`,`label`,`email`,`full_name`,`roles`,`capability`; passwords only here, never printed)
+| role_id | Label | Full name | Frappe roles | Capability |
+|---|---|---|---|---|
+| `system-admin` | System Admin | Demo System Admin | `System Manager` | Platform setup and all technical workspace settings |
+| `hotel-admin` | Hotel Admin | Demo Hotel Admin | `Hotel Admin` | Property operations, revenue and finance |
+| `front-desk` | Front Desk | Demo Front Desk | `Front Desk` | Reservations, guest profiles and room operations |
+| `revenue` | Revenue | Demo Revenue | `Revenue Manager`, `Front Desk` | Rate plans, seasons, vouchers and packages |
+| `finance` | Finance | Demo Finance | `Finance` | Folios, tills and financial reports |
+| `housekeeping` | Housekeeping | Demo Housekeeping | `Housekeeping` | Room status and housekeeping tasks |
+
+Each linked to `Quantumberg Demo Palace`. `gm@demo.local` `Website User`, no API key, no Desk. **Kamra v2.8.3 note in existing docs** (this app itself targets Kamra v2.8.4 in our bench; Kamra's own `kamra_demo_mode` one-tap `/login` is separate and NOT used; no role buttons injected on `/login`).
+
+### Kamra demo data seeding (optional, Kamra's own, not run here)
+```
+bench --site demo.localhost execute kamra.scripts.seed_demo.execute   # idempotent, seeds Quantumberg Demo Palace + roles
+bench --site demo.localhost execute kamra.scripts.seed_users.execute  # idempotent
+```
+Then `create_demo_users`. Command shape `UNTESTED` on a real site.
+
+### `hospitality_custom` interop
+`alias_disabled()`→`/qdynamics-hospitality` vs `/kamra`. `/qdynamics-hospitality` target. `_deep_display_path`. Reads only; never edits `hospitality_custom`. 
+
+### Styling
+`linear-gradient(105deg,#453D89,#C8499A) 0%-100%`, no border, gradient buttons; outline `1.5px` brand border; `@tailwindcss/cli@4.3.4` at `/home/vaibhav/tools/tailwind-cli`; `design/input.css`, `design/landing.css`, `design/demo-login.css`, `design/tailwind.config.js`, `design/tailwind.login.config.js`, `design/scripts/build_css.sh` → `public/css/landing.css` + `public/css/demo-login.css`; runtime no Node. `public/css/login-demo.css`. 
+
+---
+
+## 4. Routing & hooks (exact `hooks.py`)
+
+- `app_name`, `app_title`, `app_publisher`, `app_description`, `app_email`, `app_license="mit"`, `required_apps=["kamra","hospitality_custom"]`.
+- `home_page="demo_hospitality"`. `website_route_rules=[{"from_route":"/","to_route":"demo_hospitality"},{"from_route":"/demo-login","to_route":"demo-login"}]`.
+- `before_install="demo_hospitality.install.before_install"`, `after_install="demo_hospitality.install.after_install"`. `install.py` checks `kamra` + `hospitality_custom`; `after_install`→`create_demo_users` if `demo_enabled`.
+- `before_request=["demo_hospitality.demo.block_hotel_admin_desk","demo_hospitality.demo.redirect_demo_login"]`. `on_login=["demo_hospitality.demo.mark_demo_login"]`. 
+- **No** `app_include_*`, `web_include_*`, `doc_events`, `scheduler_events`, `permission_query_conditions`, `has_permission`, `override_*`, `boot_session`, `after_request`, `page_js`, `doctype_*`, `notification_config`, `auth_hooks`, `user_data_fields`, `ignore_links_on_delete`, `before/after_uninstall`, `jinja`, `website_generators`, `importable_doctypes`, `add_to_apps_screen`, `role_home_page`. The huge commented boilerplate in `hooks.py` is inert. 
+
+### Module layout (`demo_hospitality/`)
+`__init__.py`, `hooks.py`, `accounts.py`, `accounts_api.py`, `api.py`, `demo.py`, `install.py`, `modules.txt`, `patches.txt`, `patches/`, `config/`, `templates/`, `www/` (`demo-login.html`,`demo-login`,`demo_hospitality.html`,`demo_hospitality.py`,`demo_login.py`), `public/` (`css`,`images`,`js`), `design/`, `tests/`, `demo_hospitality/` (nested data), `license.txt`, `pyproject.toml`. **Only** Python `frappe` conventions; **no** `apps/kamra` edits. 
+
+---
+
+## 5. Configuration
+
+Single flag `demo_hospitality_enabled`. Off-values §2. Not set anywhere by the app. Recommended only on disposable demo sites.
 
 ```bash
+bench --site demo.localhost set-config demo_hospitality_enabled 1          # enable
+bench --site demo.localhost set-config demo_hospitality_enabled true
+bench --site demo.localhost execute demo_hospitality.demo.create_demo_users
+bench --site demo.localhost clear-cache
+bench --site demo.localhost clear-website-cache
+# disable + cleanup:
+bench --site demo.localhost execute demo_hospitality.demo.remove_demo_users
+bench --site demo.localhost set-config demo_hospitality_enabled 0
+```
+`set-config` reads `frappe/installer.py`. (`set-config` itself is not run by this app; examples for you.)
+
+**Restart** bench to reload Python hooks; `clear-cache`/`clear-website-cache` for caches + versioned assets; hard reload. `no-store`. 
+
+---
+
+## 6. Requirements & installation
+
+Python `>=3.10` (`requires-python`, Frappe v16 requirement). Frappe v16. `kamra` + `hospitality_custom` (+ `payments`, + optional `custom_login`). MIT. 
+
+```bash
+bench get-app <demo_hospitality-repo>
+bench --site demo.localhost install-app demo_hospitality
+bench build --app demo_hospitality        # optional app asset build; NOT Kamra; NOT required for runtime
 bench --site demo.localhost set-config demo_hospitality_enabled 1
+bench --site demo.localhost execute demo_hospitality.demo.create_demo_users
 ```
+(Documented; not executed here. `bench build` restriction in our Task-17 session does not apply to your own deployment; Kamra itself must not be rebuilt.) 
 
-For the current disposable site:
+---
 
-```bash
-bench --site erpnext.localhost set-config demo_hospitality_enabled 1
-bench --site erpnext.localhost execute demo_hospitality.demo.create_demo_users
+## 7. Security & limitations
+
+- Demo site only. `demo_hospitality_enabled` default off. `get_demo_accounts` exposes only fixed demo creds on an enabled demo site; `@rate_limit`; no real accounts; no secrets printed. `demo_login` rate-limited; `login_as`. 
+- `block_hotel_admin_desk` `gm@demo.local` only. 
+- `redirect-to` strict allowlist §2. `no-store`. 
+- `Kamra`/`Kamra PMS`/`Kamra Agent` Apache-2.0 trademarks; this app uses no Kamra mark; "Kamra project"→`https://github.com/Kamra-PMS/kamra-pms` `noopener noreferrer`. "Quantumberg" branding via `hospitality_custom`. 
+- **UNTESTED** here: `create_demo_users`/`remove_demo_users` on a real site (command shape), Kamra `seed_*` on a real site, `set-config`, `migrate`, `install-app`, `bench build`, production, `kamra_demo_mode`. 
+
+---
+
+## 8. Tests
+
 ```
-
-The account creation command is verified against `erpnext.localhost` only as a demo operation. The flag and accounts must never be used on a real hotel site or on a site reachable by untrusted people.
-
-## Demo accounts
-
-| Role | Email | Full name |
-| --- | --- | --- |
-| System Admin | `admin@demo.local` | Demo System Admin |
-| Hotel Admin | `gm@demo.local` | Demo Hotel Admin |
-| Front Desk | `frontdesk@demo.local` | Demo Front Desk |
-| Revenue | `revenue@demo.local` | Demo Revenue |
-| Finance | `finance@demo.local` | Demo Finance |
-| Housekeeping | `hk@demo.local` | Demo Housekeeping |
-
-Passwords are defined only in `demo_hospitality/accounts.py`.
-
-The accounts reproduce Kamra's role model: System Manager for System Admin, Hotel Admin for Hotel Admin, Front Desk for Front Desk, Revenue Manager plus Front Desk for Revenue, Finance for Finance, and Housekeeping for Housekeeping. Each account is linked to the `Quantumberg Demo Palace` property with an apply-to-all-doctypes User Permission.
-
-The Hotel Admin account is a Frappe `Website User`, no API key and no `/desk` or `/app` access. This differs from the shared `Hotel Admin` role's Desk flag and is enforced only for `gm@demo.local`.
-
-Verified command shape: UNTESTED on a real site.
-
-Off values are `0`, `"0"`, `False`, `"false"`, `""`, `None`, `"no"` and `"off"` (case-insensitive). Missing or off values render the neutral page with no demo credentials.
-
-Never set `demo_hospitality_enabled` on a site containing real hotel data.
-
-## Login and data
-
-Kamra v2.8.3 already exposes one-tap role login on its own `/login` UI only when the Kamra `kamra_demo_mode` default is on. This app deliberately keeps `/login` owned by `custom_login` and `hospitality_custom`. No demo role buttons are injected into `/login`; role sign-in happens only on `/demo-login`. When a demo user signs out of the app, they return to `/demo-login` (a short-lived `demo_hospitality_session` cookie marks the browser so `/login` redirects to `/demo-login`; the cookie is dropped on the redirect). The marker is set server-side by the `on_login` hook for the six demo accounts, so the redirect does not depend on a cached copy of `demo-login.js`.
-
-The whitelisted `demo_hospitality.api.demo_login` method is guarded by `demo_hospitality_enabled`, accepts only the six fixed role IDs, validates fixed credentials through Frappe `LoginManager`, rate limits requests to 10 per minute per IP and redirects to `/qdynamics-hospitality`. It does not log passwords.
-
-The landing page shows a hero, features, explore grid and CTA band. It has no demo accounts table and no copy buttons. `/demo-login` renders the fixed role quick-login cards for one-tap sign-in. The role table and login tile cards disappear when the flag is off. `/demo-login` returns 302 to `/login` when the flag is off and preserves the query string.
-
-Remove the accounts and disable them with:
-
-```bash
-bench --site erpnext.localhost execute demo_hospitality.demo.remove_demo_users
-bench --site erpnext.localhost set-config demo_hospitality_enabled 0
+# Python unit (no DB)
+cd ~/frappe-v16/frappe-bench
+PYTHONPATH=apps env/bin/python -m unittest discover -s apps/demo_hospitality/demo_hospitality/tests -p 'test_*.py' -v
 ```
-
-On an enabled site, after installing and setting the flag, seed Kamra data with:
-
-```bash
-bench --site demo.localhost execute kamra.scripts.seed_demo.execute
-bench --site demo.localhost execute kamra.scripts.seed_users.execute
-```
-
-Verified command shape: UNTESTED on a real site. `seed_demo.execute` is idempotent and seeds its role users when the property already exists. `seed_users.execute` is also idempotent.
-
-## Images
-
-Place optional Quantumberg marks in `demo_hospitality/public/images`.
-
-- `quantumberg-mark.png`: 446 x 461 pixels
-- `quantumberg-logo.png`: 1307 x 312 pixels
-- `quantumberg-logo-520.png`: 520 x 124 pixels (`/demo-login` at 2x device pixel ratio)
-
-Use these exact PNG or WebP files in `demo_hospitality/public/images/screens`:
-
-- `tape-chart.png`
-- `direct-booking.png`
-- `reservation-360.png`
-- `gst-invoice.png`
-- `reports.png`
-- `guest-journey.png`
-- `restaurant-pos.png`
-- `housekeeping-laundry.png`
-- `laundry-console.png`
-- `self-checkin.png`
-- `hero-dashboard.png`
-
-Recommended screenshot size is about 1600 x 1000 pixels, under 400 KB. The landing page detects the files server-side and renders placeholders when absent.
-
-## Tailwind build
-
-Tailwind CLI is installed outside every Frappe app at `/home/vaibhav/tools/tailwind-cli`, pinned to `@tailwindcss/cli@4.3.4`.
-
-Rebuild the two static CSS files:
-
+`tests/test_demo_hospitality.py`, `tests/node/`, `tests/browser/`. Node tests `tests/node/*.js`; browser `tests/browser/*.js`. 
 ```bash
 cd ~/frappe-v16/frappe-bench/apps/demo_hospitality
-bash demo_hospitality/design/scripts/build_css.sh
+node tests/browser/test_role_clicks.js 8011     # six-role click test, running server port
 ```
+Plus `verify_deployment.sh`-style checks in `hospitality_custom` for `/qdynamics-hospitality`. **No real booking/no DB write in tests.** 
 
-The generated files are `demo_hospitality/public/css/landing.css` and `demo_hospitality/public/css/demo-login.css`. The runtime does not need Node.
+---
 
-## Standalone page mechanism
+## 9. Changelog
 
-The landing page at `/` renders its own complete HTML document (`www/demo_hospitality.html`). Frappe serves it standalone because the template source contains `</body>` and no `{% extends %}` tag, so `frappe.website` does not wrap it in `templates/web.html`/`base.html`. There is no Frappe navbar, no "Home / Login" breadcrumb bar, no "Powered by ERPNext" footer, no web container, and no grey box. Header, hero background, CTA band and footer are full-bleed; content is centered in a `max-width: 1280px` container. The separate `/demo-login` page is also standalone.
+`0.1.0` landing + guarded creds + seed hooks. `0.1.1` gradient buttons, remove `/login` injection, logout→`/demo-login`, Kamra link, unit tests. `0.1.2` server `on_login` `demo_hospitality_session`, clear on non-demo, asset `?v=`, back-to-top logos `/`, focus, `quantumberg-logo-520.png` `srcset`, jsdom/browser tests. (Matches existing README.) 
 
-## Sign-in URL behavior
+---
 
-`/demo-login` uses POST for typed credentials and role buttons. Successful sign-in replaces the browser history entry with the validated target. Invalid targets are replaced or rejected. The page keeps `Cache-Control: no-store` and `Pragma: no-cache`.
+## 10. Licence
 
-## UNTESTED
+MIT (`license.txt`, `pyproject.toml app_license="mit"`). Kamra PMS Apache-2.0. Kamra marks per Kamra. 
 
-- `create_demo_users` / `remove_demo_users` executed on a real site (command shape only).
-- Kamra `seed_demo.execute` and `seed_users.execute` on a real site.
+---
 
-## Browser test
+## Notes on scope
 
-Run the six-role click test with Playwright against a running server:
-
-```bash
-cd ~/frappe-v16/frappe-bench/apps/demo_hospitality
-node tests/browser/test_role_clicks.js 8011
-```
-
-Replace `8011` with the port of the running bench server.
-
-## Troubleshooting
-
-| Problem | Check |
-| --- | --- |
-| Before-install stops | Install `payments`, `kamra`, then `hospitality_custom` before `demo_hospitality`. |
-| Landing shows no credentials | Set `demo_hospitality_enabled` to a truthy value on only the demo site. |
-| Role login fails | Run the Kamra seed and confirm the user exists. |
-| `/qdynamics-hospitality` does not open | Confirm `hospitality_custom` is installed and its URL alias is enabled. |
-| Logo is missing | Keep exact filenames in `demo_hospitality/public/images`; the text fallback remains visible. |
-| Assets or screenshots stale | The `bench` worker on port 8000 may hold stale module code. Restart the bench (`bench start`) and hard-reload the browser so it picks up the current `demo_hospitality` templates and image detector. |
-| Assets are stale | Asset URLs include `?v=446461` and `?v=1307312` for cache versioning. |
-
-## Licence and trademarks
-
-Demo Hospitality is MIT licensed.
-
-Kamra PMS is Apache-2.0 licensed. `Kamra`, `Kamra PMS`, `Kamra Agent` and Kamra trademarks remain governed by Kamra's trademark notice. This app uses no Kamra mark and identifies itself as based on Kamra PMS. The "Kamra project" link in the footer points to https://github.com/Kamra-PMS/kamra-pms.
-
-## Button styling
-
-Gradient buttons use a clean `linear-gradient(105deg, #453D89, #C8499A) 0%–100%` fill with no border, matching the reference design at https://edu-demo.quantumberg.com/. Outline buttons keep a solid 1.5px brand border.
-
-## Changelog
-
-### 0.1.0
-
-- Add the Quantumberg demo landing page.
-- Add guarded fixed demo-role credentials.
-- Add Kamra demo-data install and seed hooks.
-
-### 0.1.1
-
-- Fix gradient buttons: clean full-fill gradient, no border strips (matches reference design).
-- Remove demo role button injection from `/login` (web_include hooks removed).
-- Add logout redirect: demo users returning to `/login` are redirected to `/demo-login` via a short-lived `demo_hospitality_session` cookie.
-- Link "Kamra project" to https://github.com/Kamra-PMS/kamra-pms with `rel="noopener noreferrer"` and `target="_blank"`.
-- Add unit tests for the logout redirect hook.
-
-### 0.1.2
-
-- Set the `demo_hospitality_session` marker server-side in the `on_login` hook for the six demo accounts, so sign-out redirect works even when an old cached `demo-login.js` is loaded.
-- Clear the marker on a non-demo sign-in (the guest login created during logout is left alone).
-- Bump asset versions for `landing.css`, `landing.js`, `demo-login.css` and `demo-login.js` to invalidate long-lived browser caches.
-- Landing header and footer logos are links to `/` with the accessible name "Quantumberg Hospitality, back to top"; landing Home links scroll to top, clear the hash and focus the main heading.
-- Add a visible focus style for the main heading and jsdom/browser tests for the back-to-top behavior.
-- Use `quantumberg-logo-520.png` on `/demo-login` with `width`, `height`, `srcset` and a versioned URL for a cleaner 2x rendering.
-- Add unit tests for the server-side marker and browser tests for the logout redirect.
+This README documents `apps/demo_hospitality` exactly as present; it does not change app behavior. `apps/kamra`, `apps/custom_login`, `apps/hospitality_custom`, and other apps are not modified. 
