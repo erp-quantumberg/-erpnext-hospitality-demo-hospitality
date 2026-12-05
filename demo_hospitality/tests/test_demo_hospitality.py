@@ -1,3 +1,4 @@
+import json
 import unittest
 from pathlib import Path
 import re
@@ -12,6 +13,7 @@ from demo_hospitality.accounts import DEMO_ACCOUNTS as DEMO_ROLES
 import demo_hospitality.api as demo_api
 import demo_hospitality.accounts_api as accounts_api
 import demo_hospitality.accounts as accounts
+from demo_hospitality.frontend_assets import boot_json
 from demo_hospitality.www.demo_hospitality import find_screen_image
 
 demo_login = importlib.import_module("demo_hospitality.www.demo_login")
@@ -41,32 +43,89 @@ class DemoHospitalityTest(unittest.TestCase):
 		rule = {"from_route": "", "to_route": "demo_hospitality"}
 		self.assertEqual(rule["to_route"], "demo_hospitality")
 
-	def render_landing(self, enabled):
+	def landing_boot(self, enabled=True):
+		contact_url = "https://www.quantumberg.com/Contact"
+		tiles = [
+			{
+				"name": "tile-%d" % index,
+				"title": "Tile %d" % index,
+				"description": "Description %d" % index,
+				"staff_route": "/qdynamics-hospitality",
+				"guest_route": None,
+				"file_name": "tile-%d.png" % index,
+				"file_exists": True,
+				"width": 1600,
+				"height": 1000,
+				"asset_version": "1",
+			}
+			for index in range(10)
+		]
+		return {
+			"demo_enabled": enabled,
+			"contact_url": contact_url,
+			"hero_file_name": "hero-dashboard.png",
+			"hero_file_exists": True,
+			"hero_width": 1600,
+			"hero_height": 1000,
+			"hero_asset_version": "1",
+			"bot_asset_version": "1",
+			"bot_still_asset_version": "1",
+			"bubble_asset_version": "1",
+			"tiles": tiles,
+		}
+
+	def render_landing(self, enabled=True):
 		template_path = Path(__file__).parents[1] / "www" / "demo_hospitality.html"
 		template = template_path.read_text(encoding="utf-8")
-		env = Environment(loader=DictLoader({"landing.html": template}))
+		env = Environment(loader=DictLoader({"landing.html": template}), autoescape=True)
 		return env.get_template("landing.html").render(
-			demo_enabled=enabled,
-			demo_roles=DEMO_ROLES if enabled else [],
-			hero_file_exists=False,
 			title="Quantumberg Hospitality | Demo",
 			description="Demo description",
+			boot_json=boot_json(self.landing_boot(enabled)),
+			landing_css_version="css1",
+			landing_js_version="js1",
 		)
+
+	def render_login(self):
+		template_path = Path(__file__).parents[1] / "www" / "demo-login.html"
+		template = template_path.read_text(encoding="utf-8")
+		env = Environment(loader=DictLoader({"login.html": template}), autoescape=True)
+		boot = {
+			"demo_enabled": True,
+			"csrf_token": "token",
+			"redirect_target": "/qdynamics-hospitality",
+			"demo_accounts": demo_login.account_options(),
+		}
+		return env.get_template("login.html").render(
+			boot_json=boot_json(boot),
+			login_css_version="css2",
+			login_js_version="js2",
+		)
+
+	def component_source(self, name):
+		path = Path(__file__).parents[2] / "frontend" / "src" / "components" / "landing" / name
+		return path.read_text(encoding="utf-8")
 
 	def test_landing_on(self):
 		html = self.render_landing(True)
 		self.assertIn("<!DOCTYPE html>", html)
 		self.assertIn('id="demo-landing"', html)
-		self.assertIn("<h1", html)
-		self.assertIn("Hospitality Management", html)
-		self.assertIn('id="demo-menu-button"', html)
-		self.assertIn("Quantumberg PMS is based on Kamra PMS.", html)
+		self.assertIn('id="demo-boot"', html)
+		self.assertIn('type="application/json"', html)
+		self.assertIn("/assets/demo_hospitality/frontend/assets/landing.js?v=js1", html)
+		self.assertIn("/assets/demo_hospitality/frontend/assets/landing.css?v=css1", html)
+		self.assertIn("<noscript>", html)
+		self.assertIn("Hospitality Management", self.component_source("HeroSection.vue"))
+		self.assertIn(
+			"Quantumberg PMS is based on Kamra PMS.",
+			self.component_source("SiteFooter.vue"),
+		)
 
 	def test_landing_off(self):
 		html = self.render_landing(False)
 		self.assertIn("<!DOCTYPE html>", html)
 		self.assertIn('id="demo-landing"', html)
-		self.assertIn("Hospitality Management", html)
+		self.assertIn('"demo_enabled":false', html)
 		for role in DEMO_ROLES:
 			self.assertNotIn(role["email"], html)
 			self.assertNotIn(role["password"], html)
@@ -83,9 +142,71 @@ class DemoHospitalityTest(unittest.TestCase):
 			self.assertNotIn(role["password"], html)
 
 	def test_landing_has_explore(self):
+		self.assertIn('href="#explore"', self.component_source("SiteHeader.vue"))
+		self.assertIn('href="#explore"', self.component_source("SiteFooter.vue"))
+		self.assertIn('id="explore"', self.component_source("GallerySection.vue"))
+
+	def test_hero_schedule_demo_button(self):
+		sources = [
+			self.component_source("HeroSection.vue"),
+			self.component_source("BotBubble.vue"),
+			self.render_landing(True),
+		]
+		for source in sources:
+			self.assertNotIn("Schedule Demo", source)
+		self.assertIn("https://www.quantumberg.com/Contact", self.component_source("HeroSection.vue"))
+		self.assertIn('target="_blank"', self.component_source("BotBubble.vue"))
+		self.assertIn('rel="noopener noreferrer"', self.component_source("BotBubble.vue"))
+		self.assertIn("opens quantumberg.com in a new tab", self.component_source("BotBubble.vue"))
+
+	def test_hero_open_demo_app_unchanged(self):
+		hero = self.component_source("HeroSection.vue")
+		self.assertIn('href="/demo-login"', hero)
+		self.assertIn("Open Demo App", hero)
+
+	def test_hero_bubble_request_link(self):
+		hero = self.component_source("HeroSection.vue")
+		bot = self.component_source("BotBubble.vue")
+		self.assertIn("request-demo-bubble-600.png", hero)
+		self.assertIn("https://www.quantumberg.com/Contact", hero)
+		self.assertIn("Request a demo from Quantumberg, opens quantumberg.com in a new tab", bot)
+		self.assertEqual(bot.count("<a"), 1)
+		self.assertIn("data-hero-bot", bot)
+		self.assertIn("data-hero-bubble", bot)
+		self.assertIn("prefers-reduced-motion: reduce", bot)
+
+	def test_hero_bot_decorative(self):
+		bot = self.component_source("BotBubble.vue")
+		self.assertIn('alt=""', bot)
+		self.assertIn('aria-hidden="true"', bot)
+		self.assertIn("qbot.gif", self.component_source("HeroSection.vue"))
+		self.assertIn("qbot-still.png", self.component_source("HeroSection.vue"))
+		self.assertIn("mix-blend-multiply", bot)
+		self.assertIn('fetchpriority="low"', bot)
+		self.assertIn('loading="eager"', bot)
+		self.assertIn('decoding="async"', bot)
+
+	def test_hero_structure(self):
+		hero = self.component_source("HeroSection.vue")
+		visual = hero.split('class="hero-visual')[1]
+		self.assertIn("BotBubble", hero)
+		self.assertIn("hero-checks", hero)
+		self.assertIn("hero-frame", visual)
+		self.assertNotIn("hero-actions", hero)
+		self.assertNotIn("<QButton", visual)
+		self.assertNotIn("<a", visual)
+		self.assertIn("lg:grid-cols-[0.9fr_1.1fr]", hero)
+
+	def test_single_h1_no_secrets(self):
+		self.assertEqual(self.component_source("HeroSection.vue").count("<h1"), 1)
 		html = self.render_landing(True)
-		self.assertIn('href="#explore"', html)
-		self.assertIn(">Explore<", html)
+		for role in DEMO_ROLES:
+			self.assertNotIn(role["email"], html)
+			self.assertNotIn(role["password"], html)
+
+	def test_header_footer_explore_unchanged(self):
+		self.assertIn('href="#explore"', self.component_source("SiteHeader.vue"))
+		self.assertIn('id="explore"', self.component_source("GallerySection.vue"))
 
 	def test_landing_has_no_frappe_chrome(self):
 		html = self.render_landing(True)
@@ -93,9 +214,31 @@ class DemoHospitalityTest(unittest.TestCase):
 			self.assertNotIn(marker, html)
 
 	def test_demo_login_no_back_link(self):
-		template_path = Path(__file__).parents[1] / "www" / "demo-login.html"
-		template = template_path.read_text(encoding="utf-8")
-		self.assertNotIn("Back to the demo home", template)
+		self.assertNotIn("Back to the demo home", self.render_login())
+
+	def test_demo_login_shell_boot(self):
+		html = self.render_login()
+		self.assertIn('id="demo-login"', html)
+		self.assertIn('id="demo-boot"', html)
+		self.assertIn("/assets/demo_hospitality/frontend/assets/demo-login.js?v=js2", html)
+		self.assertIn("/assets/demo_hospitality/frontend/assets/demo-login.css?v=css2", html)
+		self.assertIn('"csrf_token":"token"', html)
+		self.assertIn('"role_id":"system-admin"', html)
+		self.assertIn("<noscript>", html)
+		for role in DEMO_ROLES:
+			self.assertNotIn(role["email"], html)
+			self.assertNotIn(role["password"], html)
+
+	def test_account_options_have_no_credentials(self):
+		options = demo_login.account_options()
+		self.assertEqual(len(options), 6)
+		for option in options:
+			self.assertEqual(set(option), {"role_id", "label"})
+
+	def test_boot_json_escapes_html(self):
+		payload = boot_json({"value": "</script><script>alert(1)</script>"})
+		self.assertNotIn("<", payload)
+		self.assertIn("\\u003c", payload)
 
 	def test_flag_refusal_with_mocked_off_config(self):
 		self.assertTrue(is_off_value(0))
@@ -169,14 +312,29 @@ class DemoHospitalityTest(unittest.TestCase):
 
 	def test_generated_css_is_scoped(self):
 		root = Path(__file__).parents[1]
+		assets = root / "public" / "frontend" / "assets"
+		if not assets.is_dir():
+			self.skipTest("frontend assets not built")
 		for name in ("landing.css", "demo-login.css"):
-			css = (root / "public" / "css" / name).read_text(encoding="utf-8")
+			css = (assets / name).read_text(encoding="utf-8")
 			unscoped = re.findall(r"(?:^|})(\s*)(body|html|h1|a)\s*(?:[,{])", css)
 			self.assertEqual(unscoped, [])
 			if name == "landing.css":
 				self.assertIn("#demo-landing", css)
 			else:
 				self.assertIn("#demo-login", css)
+
+	def test_built_assets_have_no_credentials(self):
+		assets = Path(__file__).parents[1] / "public" / "frontend" / "assets"
+		if not assets.is_dir():
+			self.skipTest("frontend assets not built")
+		for path in assets.iterdir():
+			if path.suffix not in (".js", ".css"):
+				continue
+			text = path.read_text(encoding="utf-8")
+			for role in DEMO_ROLES:
+				self.assertNotIn(role["email"], text)
+				self.assertNotIn(role["password"], text)
 
 	def test_redirect_hostile_inputs(self):
 		for value in (

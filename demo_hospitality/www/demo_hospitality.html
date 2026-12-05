@@ -1,222 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title or "Quantumberg Hospitality | Demo" }}</title>
-<meta name="description" content="{{ description or 'Explore a live Quantumberg hospitality sample hotel: reservations, folios, GST billing, housekeeping, restaurant POS and revenue reporting.' }}">
-<meta name="theme-color" content="#453D89">
-<link rel="icon" type="image/png" sizes="446x461" href="/assets/demo_hospitality/images/quantumberg-mark.png?v=446461">
-<link rel="stylesheet" href="/assets/demo_hospitality/css/landing.css?v=11">
-<script defer src="/assets/demo_hospitality/js/landing.js?v=11"></script>
-<style>html,body{margin:0;padding:0;background:#ffffff}</style>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ title or "Quantumberg Hospitality | Demo" }}</title>
+	<meta name="description" content="{{ description or 'Explore a live Quantumberg hospitality sample hotel: reservations, folios, GST billing, housekeeping, restaurant POS and revenue reporting.' }}">
+	<meta name="theme-color" content="#453D89">
+	<link rel="icon" type="image/png" sizes="446x461" href="/assets/demo_hospitality/images/quantumberg-mark.png?v=446461">
+	<link rel="stylesheet" href="/assets/demo_hospitality/frontend/assets/landing.css?v={{ landing_css_version }}">
+	<style>html,body{margin:0;padding:0;background:#ffffff}</style>
 </head>
 <body>
-<div id="demo-landing">
-<a class="skip-link" href="#main-content">Skip to content</a>
-<header class="site-header">
-	<div class="container header-inner">
-		<a class="brand" href="/" aria-label="Quantumberg Hospitality, back to top">
-			<span class="brand-card">
-				<img src="/assets/demo_hospitality/images/quantumberg-logo.png?v=1307312" width="1307" height="312" alt="Quantumberg Technologies Private Limited">
-			</span>
-			<span class="brand-divider" aria-hidden="true"></span>
-			<span class="brand-label">HOSPITALITY PORTAL</span>
-		</a>
-		<nav class="desktop-nav" aria-label="Primary">
-			<a href="#home">Home</a>
-			<a href="#features">Features</a>
-			<a href="#explore">Explore</a>
-			<a class="button button-primary header-cta" href="/demo-login">Open Demo App</a>
-		</nav>
-		<button id="demo-menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="demo-mobile-menu" aria-label="Open menu">
-			<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
-		</button>
-	</div>
-	<div id="demo-mobile-menu" class="mobile-menu" hidden>
-		<nav aria-label="Mobile">
-			<a href="#home">Home</a>
-			<a href="#features">Features</a>
-			<a href="#explore">Explore</a>
-			<a class="button button-primary" href="/demo-login">Open Demo App</a>
-		</nav>
-	</div>
-</header>
-
-<main id="main-content">
-	<section id="home" class="hero">
-		<div class="hero-blob hero-blob-a" aria-hidden="true"></div>
-		<div class="hero-blob hero-blob-b" aria-hidden="true"></div>
-		<div class="container hero-inner">
-			<div class="hero-copy">
-				<p class="pill"><span class="pill-dot" aria-hidden="true"></span> Hospitality Management</p>
-				<h1 id="main-heading" tabindex="-1">Hospitality operations, brought into <span class="gradient-text">one clear workspace</span>.</h1>
-				<p class="hero-text">Explore reservations, guest folios, GST billing, housekeeping and revenue in a live Quantumberg sample hotel.</p>
-				<div class="hero-actions">
-					<a class="button button-primary" href="/demo-login">Open Demo App <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-					<a class="button button-secondary" href="#explore">Explore</a>
-				</div>
-				<ul class="hero-checks">
-					<li><span class="check-dot" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span> Front desk, reservations and billing</li>
-					<li><span class="check-dot" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span> Housekeeping, laundry and restaurant POS</li>
-					<li><span class="check-dot" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></span> GST invoicing and revenue reporting</li>
-				</ul>
-			</div>
-			<div class="hero-visual">
-				<div class="hero-frame">
-					<div class="browser-bar" aria-hidden="true">
-						<span class="browser-dot"></span><span class="browser-dot"></span><span class="browser-dot"></span>
-						<span class="browser-address"></span>
-					</div>
-					<div class="hero-mat">
-						{% if hero_file_exists %}
-						<img class="hero-screenshot" src="/assets/demo_hospitality/images/screens/{{ hero_file_name }}?v={{ hero_asset_version }}" width="{{ hero_width }}" height="{{ hero_height }}" alt="Quantumberg hospitality dashboard showing rooms, reservations and revenue" loading="eager" fetchpriority="high">
-						{% else %}
-						<div class="hero-placeholder" role="img" aria-label="Quantumberg hospitality dashboard preview">
-							<span class="hero-placeholder-title">Hospitality dashboard preview</span>
-							<span class="hero-placeholder-text">The live dashboard screenshot will appear here.</span>
-						</div>
-						{% endif %}
-					</div>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<section id="features" class="section section-features" aria-labelledby="features-title">
-		<div class="container">
-			<div class="section-head section-head-center">
-				<p class="eyebrow">What's inside</p>
-				<h2 id="features-title">Core <span class="gradient-text">hospitality workflows</span></h2>
-				<p class="section-sub">Practical capabilities for the front desk, the folio and every team in between.</p>
-			</div>
-			<div class="feature-grid">
-				<article class="feature-card">
-					<div class="feature-inner">
-						<div class="feature-top">
-							<span class="feature-icon" aria-hidden="true">&#128276;</span>
-							<span class="feature-number">01</span>
-						</div>
-						<h3>Front desk and booking</h3>
-						<p>Reservations, calendars, tape chart, guest records and room availability in one front desk view.</p>
-					</div>
-				</article>
-				<article class="feature-card">
-					<div class="feature-inner">
-						<div class="feature-top">
-							<span class="feature-icon" aria-hidden="true">&#129534;</span>
-							<span class="feature-number">02</span>
-						</div>
-						<h3>Folios and GST</h3>
-						<p>Guest folios, payments and India GST billing for property stays, with tax-ready invoice lines.</p>
-					</div>
-				</article>
-				<article class="feature-card">
-					<div class="feature-inner">
-						<div class="feature-top">
-							<span class="feature-icon" aria-hidden="true">&#129302;</span>
-							<span class="feature-number">03</span>
-						</div>
-						<h3>Agent-native tools</h3>
-						<p>Agent actions and activity records keep property work accountable and easy to review.</p>
-					</div>
-				</article>
-				<article class="feature-card">
-					<div class="feature-inner">
-						<div class="feature-top">
-							<span class="feature-icon" aria-hidden="true">&#129529;</span>
-							<span class="feature-number">04</span>
-						</div>
-						<h3>Housekeeping</h3>
-						<p>Room status, housekeeping tasks and laundry orders for daily operations.</p>
-					</div>
-				</article>
-			</div>
-		</div>
-	</section>
-
-	<section id="explore" class="section section-explore" aria-labelledby="explore-title">
-		<div class="container">
-			<div class="section-head section-head-center">
-				<p class="eyebrow">See it in action</p>
-				<h2 id="explore-title">Explore the <span class="gradient-text">workspace</span></h2>
-				<p class="section-sub">Screens from the sample hotel, linking into the demo or the guest-facing booking journey.</p>
-			</div>
-			<div class="gallery-grid">
-				{% for tile in tiles %}
-				{% if tile.guest_route %}
-				<a class="gallery-card" href="{{ tile.guest_route }}">
-				{% else %}
-				<a class="gallery-card" href="/demo-login?redirect-to={{ tile.staff_route }}">
-				{% endif %}
-					<div class="gallery-media">
-						{% if tile.file_exists %}
-						<img src="/assets/demo_hospitality/images/screens/{{ tile.file_name }}?v={{ tile.asset_version }}" width="{{ tile.width }}" height="{{ tile.height }}" alt="{{ tile.title }} screenshot" loading="lazy">
-						{% else %}
-						<span class="gallery-placeholder">Preview coming soon</span>
-						{% endif %}
-					</div>
-					<div class="gallery-body">
-						<h3>{{ tile.title }}</h3>
-						<p>{{ tile.description }}</p>
-					</div>
-				</a>
-				{% endfor %}
-			</div>
-		</div>
-	</section>
-
-	<section class="cta-band" aria-labelledby="cta-title">
-		<div class="cta-dots" aria-hidden="true"></div>
-		<div class="container cta-inner">
-			<h2 id="cta-title">Ready to explore the hospitality workspace?</h2>
-			<p>Open the sample hotel, pick a role and follow a booking from the front desk to the folio.</p>
-			<div class="cta-actions">
-				<a class="button button-light" href="/demo-login">Open Demo App <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
-				<a class="button button-outline-light" href="/demo-login">Sign in</a>
-			</div>
-		</div>
-	</section>
-</main>
-
-<footer class="site-footer">
-	<div class="container footer-inner">
-		<div class="footer-grid">
-			<div class="footer-brand">
-				<a class="footer-logo-card" href="/" aria-label="Quantumberg Hospitality, back to top">
-					<img src="/assets/demo_hospitality/images/quantumberg-logo.png?v=1307312" width="1307" height="312" alt="Quantumberg Technologies Private Limited">
-				</a>
-				<span class="footer-label">HOSPITALITY PORTAL</span>
-				<p>A Quantumberg hospitality workspace for reservations, folios, GST billing, housekeeping and revenue.</p>
-			</div>
-			<nav aria-label="Platform">
-				<h2 class="footer-heading">Platform</h2>
-				<ul>
-					<li><a href="#home">Home</a></li>
-					<li><a href="#features">Features</a></li>
-					<li><a href="#explore">Explore</a></li>
-				</ul>
-			</nav>
-			<nav aria-label="Resources">
-				<h2 class="footer-heading">Resources</h2>
-				<ul>
-					<li><a href="/demo-login">Open Demo App</a></li>
-					<li><a href="/demo-login">Sign in</a></li>
-				</ul>
-			</nav>
-		</div>
-		<div class="footer-attribution">
-			<p>Quantumberg PMS is based on Kamra PMS. <a href="https://github.com/Kamra-PMS/kamra-pms" target="_blank" rel="noopener noreferrer">Kamra project</a>.</p>
-			<p>Kamra project licence: Apache License 2.0. Demo Hospitality app: MIT Licence.</p>
-		</div>
-		<div class="footer-bottom">
-			<p>&copy; 2026 Quantumberg Tech Pvt Ltd &middot; Demo Hospitality Portal. All rights reserved.</p>
-		</div>
-	</div>
-</footer>
-</div>
-<script>window.frappe = window.frappe || {};</script>
-<!-- csrf_token -->
-<script>window.csrf_token = (window.frappe && window.frappe.csrf_token) || window.csrf_token || "";</script>
+	<div id="demo-landing"></div>
+	<noscript>
+		<p>This demo needs JavaScript to run. Open the sign-in page at <a href="/demo-login">/demo-login</a> or contact Quantumberg at <a href="https://www.quantumberg.com/Contact">quantumberg.com/Contact</a>.</p>
+	</noscript>
+	<script type="application/json" id="demo-boot">{{ boot_json | safe }}</script>
+	<script>window.frappe = window.frappe || {};</script>
+	<!-- csrf_token -->
+	<script type="module" src="/assets/demo_hospitality/frontend/assets/landing.js?v={{ landing_js_version }}"></script>
 </body>
 </html>

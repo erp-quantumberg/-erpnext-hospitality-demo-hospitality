@@ -12,8 +12,8 @@ A **Frappe v16 app** (`app_name = "demo_hospitality"`, `app_title = "Demo Hospit
 
 `demo_hospitality` turns a **disposable, throwaway Kamra site** into a sales / sandbox / training demo:
 
-1. **Public landing page at `/`** (`website_route_rules` `/`→`demo_hospitality`, `home_page="demo_hospitality"`, standalone full HTML, `no_cache`): a Quantumberg-branded marketing page (hero, features, explore grid, CTA, footer) that links guests/staff into Kamra. It **never** shows demo credentials; `context.demo_enabled` + `demo_roles` are gated on `demo_hospitality_enabled`, and when off `demo_roles` is empty.
-2. **One-tap demo login at `/demo-login`** (`website_route_rules` `/demo-login`→`demo-login`, standalone, `no-store`, `Pragma: no-cache`): six fixed demo roles, each signing in server-side; a "basic `/login`" fallback when off; redirect back to the app.
+1. **Public landing page at `/`** (`website_route_rules` `/`→`demo_hospitality`, `home_page="demo_hospitality"`, minimal standalone shell + Vue 3 app, `no_cache`): a Quantumberg-branded marketing page (hero, features, explore grid, CTA, footer) that links guests/staff into Kamra. It **never** shows demo credentials; the boot payload carries only hero/gallery metadata and the contact URL.
+2. **One-tap demo login at `/demo-login`** (`website_route_rules` `/demo-login`→`demo-login`, minimal standalone shell + Vue 3 app, `no-store`, `Pragma: no-cache`): six fixed demo roles, each signing in server-side; a "basic `/login`" fallback when off; redirect back to the app. The boot payload carries only `role_id`/`label`, never demo emails or passwords.
 3. **Demo account seeding**: creates/updates exactly six demo Frappe users + one `User Permission`, restricted to a `Quantumberg Demo Palace` property (or first `Property`), reversible by disabling; never on a real hotel site.
 4. **Safe logout → `/demo-login`** for the six demo accounts, with a short-lived marker cookie, login-alias redirect, and rate limiting.
 5. **Kamra + `hospitality_custom` glue**: leaves `/login` to `custom_login`; reads `hospitality_custom.alias_disabled()` to choose `/qdynamics-hospitality` vs `/kamra`; `_deep_display_path` re-attaches `redirect-to`; never injects demo buttons into `/login`.
@@ -41,21 +41,21 @@ Everything is gated by one site flag `demo_hospitality_enabled`, which is **off 
 ## 3. Feature inventory
 
 ### Landing page `/`
-- `www/demo_hospitality.py::get_context`, `www/demo_hospitality.html`. **Standalone** (contains `</body>`, no `{% extends %}`; `frappe.website` won't wrap `templates/web.html`/`base.html`). No Frappe navbar, no "Home / Login" breadcrumb, no "Powered by ERPNext", no web container/grey box. Full-bleed header/hero/CTA/footer, `max-width:1280px`.
+- `www/demo_hospitality.py::get_context`, `www/demo_hospitality.html`, `frontend/src/landing/`, `frontend/src/components/landing/`. **Minimal standalone shell** (`#demo-landing` root, `#demo-boot` JSON, versioned module JS/CSS, `<noscript>` fallback, no `{% extends %}`). No Frappe navbar, no "Home / Login" breadcrumb, no "Powered by ERPNext", no web container/grey box. Full-bleed header/hero/CTA/footer, `max-width:1280px`.
 - `context.title = "Quantumberg Hospitality | Demo"`, `context.description = "Explore a live Quantumberg hospitality sample hotel: reservations, folios, GST billing, housekeeping, restaurant POS and revenue reporting."`, `no_cache=1`, `context.no_cache`.
 - **Hero** `hero-dashboard` image (`find_screen_image`, `.png`/`.webp`, case-insensitive, `FALLBACK_SIZE=(1600,1000)`, `image_size`/`_png_size`/`_webp_size` reads real PNG/WebP header, `@lru_cache(maxsize=256)`, `hero_asset_version=mtime`, `hero_width/height`, placeholder fallback). 
-- **Explore grid tiles** (`context.tiles`, 11): `tape-chart`, `direct-booking`, `reservation-360`, `gst-invoice`, `reports`, `guest-journey`, `restaurant-pos`, `housekeeping-laundry`, `laundry-console`, `self-checkin`. Each has `name`, `title`, `description`, `staff_route`, `guest_route`, `file_name`, `file_exists`, `width`, `height`, `asset_version`. Staff routes go to **`/qdynamics-hospitality/...`** (`/calendar`, `/reservations`, `/billing`, `/reports`, `/guests`, `/pos`, `/housekeeping-board`, `/laundry`); guest routes `/kamra/book`, `/kamra/checkin`. Image `?v=` cache version = `mtime`. `landing.js` / `landing.css`. 
+- **Explore grid tiles** (`context.tiles`, 10): `tape-chart`, `direct-booking`, `reservation-360`, `gst-invoice`, `reports`, `guest-journey`, `restaurant-pos`, `housekeeping-laundry`, `laundry-console`, `self-checkin`. Each has `name`, `title`, `description`, `staff_route`, `guest_route`, `file_name`, `file_exists`, `width`, `height`, `asset_version`. Staff routes go to **`/qdynamics-hospitality/...`** (`/calendar`, `/reservations`, `/billing`, `/reports`, `/guests`, `/pos`, `/housekeeping-board`, `/laundry`); guest routes `/kamra/book`, `/kamra/checkin`. Image `?v=` cache version = `mtime`. Bootstrap JSON is HTML-escaped (`<` → `\u003c`).
 - **Logos:** `quantumberg-mark.png` (446×461), `quantumberg-logo.png` (1307×312), `quantumberg-logo-520.png` (520×124); header/footer logos link `/`, accessible name "Quantumberg Hospitality, back to top"; landing Home links scroll to top, clear hash, focus main heading; visible focus style. `public/images/README.txt`, `public/images/screens/`. 
 - **No demo table on landing** (§1). 
 
 ### `/demo-login`
-- `www/demo_login.py::get_context`, `www/demo-login.html`, `public/js/demo-login.js`, `public/css/demo-login.css`. **Standalone**. `Cache-Control: no-store`, `Pragma: no-cache`, `no_cache`. 
-- **Six role cards** (`DEMO_ACCOUNTS`): `role_id`, `label`, `capability`, `email`. **Typed credentials POST** + **role buttons**. `context.demo_accounts`, `context.redirect_target`, `context.demo_enabled`. `quantumberg-logo-520.png` `width`/`height`/`srcset`/`?v=`. 
+- `www/demo_login.py::get_context`, `www/demo-login.html`, `frontend/src/login/`, `frontend/src/components/login/`. **Minimal standalone shell**. `Cache-Control: no-store`, `Pragma: no-cache`, `no_cache`. 
+- **Six role cards** (`DEMO_ACCOUNTS`): boot exposes only `role_id`, `label`; full `capability`/`email` stay server-side. **Typed credentials POST** + **role buttons**. `context.boot`/`boot_json` also carry `csrf_token` and validated `redirect_target`. `quantumberg-logo-520.png` `width`/`height`/`srcset`/`?v=`. 
 - **Login hook `on_login=demo_hospitality.demo.mark_demo_login`.** Server-side sets `demo_hospitality_session=1`, `max_age=14400` (4h), `samesite="Lax"`, `Path=/`, for the six demo emails; **non-demo** logged-in user clears it; Guest untouched; `cookie_manager`. 
 - **Sign-out returns to `/demo-login`** (`redirect_demo_login` `before_request`, plus cached-JS-independent server marker from `mark_demo_login`). `_demo_login_paths=("/login","/kamra/login","/qdynamics-hospitality/login")`, GET only, Guest only, `demo_enabled`, marker `demo_hospitality_session=1`, `_demo_logout_pending` cache `demo_hospitality_logout_pending` (`expires`, `expires_in_sec=5`) + `_is_login_duplicate` (Referer ends `/login`, strip query + trailing `/`). Target `/demo-login`, or `/demo-login?redirect-to=<kept deep display path>`; `kept=_deep_display_path(redirect-to)` (only `/qdynamics-hospitality...`, not root `/qdynamics-hospitality`/`/kamra`). Clears marker `Set-Cookie ...Max-Age=0; SameSite=Lax`. 
 - **`/demo-login` flag off:** `demo_enabled()` false → `302 /login` + original `query_string`, no demo creds. Non-Guest already logged in → `302` to validated target. 
 - **`/login` not touched:** no `web_include_*`, no injected buttons; `/login` owned by `custom_login` + `hospitality_custom`. `/kamra/login` + `/qdynamics-hospitality/login`→`/login?redirect-to=...` by `hospitality_custom`; this app only uses that in `_demo_login_paths`. 
-- **`default_redirect_target`** + `alias_disabled()`. **`demo-login.js`** does `history.replaceState` (not `pushState`) + safe target; `login-demo.js` retained unused; `Cache-Control`. **Redirect safety** §2. 
+- **`default_redirect_target`** + `alias_disabled()`. The Vue login app resolves the validated target client-side; `Cache-Control` is set server-side. **Redirect safety** §2. 
 
 ### Public APIs (`frappe.whitelist(allow_guest=True)`)
 | Method | Returns |
@@ -95,7 +95,7 @@ Then `create_demo_users`. Command shape `UNTESTED` on a real site.
 `alias_disabled()`→`/qdynamics-hospitality` vs `/kamra`. `/qdynamics-hospitality` target. `_deep_display_path`. Reads only; never edits `hospitality_custom`. 
 
 ### Styling
-`linear-gradient(105deg,#453D89,#C8499A) 0%-100%`, no border, gradient buttons; outline `1.5px` brand border; `@tailwindcss/cli@4.3.4` at `/home/vaibhav/tools/tailwind-cli`; `design/input.css`, `design/landing.css`, `design/demo-login.css`, `design/tailwind.config.js`, `design/tailwind.login.config.js`, `design/scripts/build_css.sh` → `public/css/landing.css` + `public/css/demo-login.css`; runtime no Node. `public/css/login-demo.css`. 
+All styling lives in Vue templates as Tailwind utility classes, scoped under `#demo-landing` / `#demo-login`. `frontend/src/landing/style.css` and `frontend/src/login/style.css` import Tailwind v4 plus app theme tokens (`--background-image-q: linear-gradient(105deg,#453D89,#C8499A)`). Vite 6 builds `frontend/` into `public/frontend/assets/` with stable names (`landing.js/css`, `demo-login.js/css`, hashed `vendor-*.js`/`boot-*.js`); `frontend/scripts/scope-css.cjs` scopes and minifies the two entry stylesheets. Templates reference the built files with content-hash `?v=` from `frontend_assets.py`; runtime needs no Node. Rebuild with `cd frontend && npm install && npm run build`. 
 
 ---
 
@@ -108,7 +108,7 @@ Then `create_demo_users`. Command shape `UNTESTED` on a real site.
 - **No** `app_include_*`, `web_include_*`, `doc_events`, `scheduler_events`, `permission_query_conditions`, `has_permission`, `override_*`, `boot_session`, `after_request`, `page_js`, `doctype_*`, `notification_config`, `auth_hooks`, `user_data_fields`, `ignore_links_on_delete`, `before/after_uninstall`, `jinja`, `website_generators`, `importable_doctypes`, `add_to_apps_screen`, `role_home_page`. The huge commented boilerplate in `hooks.py` is inert. 
 
 ### Module layout (`demo_hospitality/`)
-`__init__.py`, `hooks.py`, `accounts.py`, `accounts_api.py`, `api.py`, `demo.py`, `install.py`, `modules.txt`, `patches.txt`, `patches/`, `config/`, `templates/`, `www/` (`demo-login.html`,`demo-login`,`demo_hospitality.html`,`demo_hospitality.py`,`demo_login.py`), `public/` (`css`,`images`,`js`), `design/`, `tests/`, `demo_hospitality/` (nested data), `license.txt`, `pyproject.toml`. **Only** Python `frappe` conventions; **no** `apps/kamra` edits. 
+`__init__.py`, `hooks.py`, `accounts.py`, `accounts_api.py`, `api.py`, `demo.py`, `install.py`, `frontend_assets.py`, `modules.txt`, `patches.txt`, `patches/`, `config/`, `templates/`, `www/` (`demo-login.html`,`demo-login`,`demo_hospitality.html`,`demo_hospitality.py`,`demo_login.py`), `public/` (`frontend/assets`,`images`), `frontend/` (Vue 3 + Vite source), `tests/`, `demo_hospitality/` (nested data), `license.txt`, `pyproject.toml`. **Only** Python `frappe` conventions; **no** `apps/kamra` edits. 
 
 ---
 
@@ -163,19 +163,18 @@ bench --site demo.localhost execute demo_hospitality.demo.create_demo_users
 # Python unit (no DB)
 cd ~/frappe-v16/frappe-bench
 PYTHONPATH=apps env/bin/python -m unittest discover -s apps/demo_hospitality/demo_hospitality/tests -p 'test_*.py' -v
+
+# Vue component/unit tests
+cd apps/demo_hospitality/frontend
+npx vitest run
 ```
-`tests/test_demo_hospitality.py`, `tests/node/`, `tests/browser/`. Node tests `tests/node/*.js`; browser `tests/browser/*.js`. 
-```bash
-cd ~/frappe-v16/frappe-bench/apps/demo_hospitality
-node tests/browser/test_role_clicks.js 8011     # six-role click test, running server port
-```
-Plus `verify_deployment.sh`-style checks in `hospitality_custom` for `/qdynamics-hospitality`. **No real booking/no DB write in tests.** 
+`tests/test_demo_hospitality.py` covers shell/bootstrap structure, secret exclusion, redirect guards, hooks and account constants. `frontend/tests/` covers components, boot parsing, sign-in and redirect validation. `tests/browser/test_role_clicks.js` is an optional live six-role click test against a running server port (it needs a seeded demo site). **No real booking/no DB write in unit tests.** 
 
 ---
 
 ## 9. Changelog
 
-`0.1.0` landing + guarded creds + seed hooks. `0.1.1` gradient buttons, remove `/login` injection, logout→`/demo-login`, Kamra link, unit tests. `0.1.2` server `on_login` `demo_hospitality_session`, clear on non-demo, asset `?v=`, back-to-top logos `/`, focus, `quantumberg-logo-520.png` `srcset`, jsdom/browser tests. (Matches existing README.) 
+`0.1.0` landing + guarded creds + seed hooks. `0.1.1` gradient buttons, remove `/login` injection, logout→`/demo-login`, Kamra link, unit tests. `0.1.2` server `on_login` `demo_hospitality_session`, clear on non-demo, asset `?v=`, back-to-top logos `/`, focus, `quantumberg-logo-520.png` `srcset`, jsdom/browser tests. `0.2.0` Vue 3 conversion of `/` and `/demo-login` (minimal shell + `#demo-boot` JSON, versioned Vite assets, `<noscript>`), new bot/bubble hero CTA, demo-account boot sanitisation, scoped Tailwind-only styles. 
 
 ---
 

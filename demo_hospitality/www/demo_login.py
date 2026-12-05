@@ -1,9 +1,11 @@
 from urllib.parse import unquote
 
 import frappe
+from frappe.sessions import get_csrf_token
 
 from demo_hospitality.accounts import DEMO_ACCOUNTS
 from demo_hospitality.accounts_api import demo_enabled
+from demo_hospitality.frontend_assets import boot_json, frontend_asset_version
 from hospitality_custom.desk_integration import alias_disabled
 
 
@@ -41,6 +43,13 @@ def default_redirect_target():
 	return "/qdynamics-hospitality"
 
 
+def account_options():
+	return [
+		{"role_id": account["role_id"], "label": account["label"]}
+		for account in DEMO_ACCOUNTS
+	]
+
+
 def get_context(context):
 	context.no_cache = 1
 	if hasattr(frappe.local, "response_headers"):
@@ -64,7 +73,18 @@ def get_context(context):
 		frappe.local.flags.redirect_location = location
 		raise frappe.Redirect(302)
 
+	accounts = account_options()
+	boot = {
+		"demo_enabled": True,
+		"csrf_token": get_csrf_token(),
+		"redirect_target": target,
+		"demo_accounts": accounts,
+	}
 	context.demo_enabled = True
-	context.demo_accounts = DEMO_ACCOUNTS
+	context.demo_accounts = accounts
 	context.redirect_target = target
+	context.boot = boot
+	context.boot_json = boot_json(boot)
+	context.login_css_version = frontend_asset_version("demo-login.css")
+	context.login_js_version = frontend_asset_version("demo-login.js")
 	return context

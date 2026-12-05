@@ -1,75 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign in | Quantumberg Hospitality Demo</title>
-<meta name="description" content="Sign in to the Quantumberg hospitality demo with a sample role or the demo credentials.">
-<meta name="theme-color" content="#453D89">
-<link rel="icon" type="image/png" sizes="446x461" href="/assets/demo_hospitality/images/quantumberg-mark.png?v=446461">
-<link rel="stylesheet" href="/assets/demo_hospitality/css/demo-login.css?v=11">
-<script defer src="/assets/demo_hospitality/js/demo-login.js?v=11"></script>
-<style>html,body{margin:0;padding:0;background:#ffffff}</style>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sign in | Quantumberg Hospitality Demo</title>
+	<meta name="description" content="Sign in to the Quantumberg hospitality demo with a sample role or the demo credentials.">
+	<meta name="theme-color" content="#453D89">
+	<link rel="icon" type="image/png" sizes="446x461" href="/assets/demo_hospitality/images/quantumberg-mark.png?v=446461">
+	<link rel="stylesheet" href="/assets/demo_hospitality/frontend/assets/demo-login.css?v={{ login_css_version }}">
+	<style>html,body{margin:0;padding:0;background:#ffffff}</style>
 </head>
 <body>
-<div id="demo-login">
-<a class="skip-link" href="#demo-login-main">Skip to sign in</a>
-<main id="demo-login-main" class="demo-login-page">
-	<section class="demo-login-column" aria-labelledby="demo-login-title">
-		<a class="demo-login-brand" href="/" aria-label="Quantumberg hospitality demo home">
-			<img src="/assets/demo_hospitality/images/quantumberg-logo-520.png?v=520124" srcset="/assets/demo_hospitality/images/quantumberg-logo-520.png?v=520124 520w" sizes="170px" width="520" height="124" alt="Quantumberg Technologies Private Limited">
-		</a>
-		<section class="demo-login-card" aria-labelledby="demo-login-title">
-			<h1 id="demo-login-title">Login to Quantumberg Hospitality</h1>
-			<p class="demo-login-subtitle">Welcome! Sign in to access the hospitality platform.</p>
-			<div id="demo-login-error" class="demo-login-error" role="alert" aria-live="polite"></div>
-			<form id="demo-login-form" class="demo-login-form" method="post" action="/api/method/login">
-				<div class="demo-field">
-					<label for="demo-login-email">Email or Username</label>
-					<div class="demo-input-wrap">
-						<svg class="demo-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"></circle><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6"></path></svg>
-						<input id="demo-login-email" name="usr" type="text" autocomplete="username" placeholder="Enter your email or username" required>
-					</div>
-				</div>
-				<div class="demo-field">
-					<div class="demo-password-label">
-						<label for="demo-login-password">Password</label>
-						<a href="/login#forgot">Forgot password?</a>
-					</div>
-					<div class="demo-input-wrap">
-						<svg class="demo-input-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
-						<input id="demo-login-password" name="pwd" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-						<button id="demo-password-toggle" type="button" aria-controls="demo-login-password" aria-pressed="false">Show</button>
-					</div>
-				</div>
-				<button id="demo-typed-submit" class="demo-login-submit" type="submit">Sign in</button>
-			</form>
-		</section>
-
-		{% if demo_enabled %}
-		<section class="demo-role-card" aria-labelledby="demo-role-title">
-			<div class="demo-role-notice">
-				<p>This is a shared demo with sample data. Do not enter real guest, payment or confidential information.</p>
-			</div>
-			<h2 id="demo-role-title">DEMO QUICK LOGIN</h2>
-			<p class="demo-role-intro">Select a role to sign in instantly</p>
-			<div class="demo-role-grid">
-				{% for account in demo_accounts %}
-				<button type="button" class="demo-role-button" data-role-id="{{ account.role_id }}">
-					<span class="demo-role-dot" aria-hidden="true"></span>
-					<span>{{ account.label }}</span>
-				</button>
-				{% endfor %}
-			</div>
-
-		</section>
-		{% endif %}
-	</section>
-	<div id="demo-login-data" data-redirect="{{ redirect_target }}" hidden></div>
-</main>
-</div>
-<script>window.frappe = window.frappe || {};</script>
-<!-- csrf_token -->
-<script>window.csrf_token = (window.frappe && window.frappe.csrf_token) || window.csrf_token || "";</script>
+	<div id="demo-login"></div>
+	<noscript>
+		<p>This demo needs JavaScript to run. Return to the demo home at <a href="/">/</a> or contact Quantumberg at <a href="https://www.quantumberg.com/Contact">quantumberg.com/Contact</a>.</p>
+	</noscript>
+	<script type="application/json" id="demo-boot">{{ boot_json | safe }}</script>
+	<script>window.frappe = window.frappe || {};</script>
+	<!-- csrf_token -->
+	<script type="module" src="/assets/demo_hospitality/frontend/assets/demo-login.js?v={{ login_js_version }}"></script>
 </body>
 </html>

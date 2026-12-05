@@ -1,0 +1,35 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@config "../../tailwind.landing.config.cjs";
+@source "../../src/landing";
+@source "../../src/components/landing";
+@source "../../src/lib";
+@source "../../../demo_hospitality/www/demo_hospitality.html";
+
+@theme {
+  --color-q-purple: #453d89;
+  --color-q-magenta: #c8499a;
+  --color-q-deep: #301044;
+  --color-q-ink: #292132;
+  --color-q-muted: #75657d;
+  --color-q-border: #e7ddf0;
+  --color-q-bg: #f7f4f8;
+  --color-q-purple-50: #f3f1fa;
+  --color-q-purple-100: #e5e0f4;
+  --color-q-purple-900: #332b66;
+  --color-q-pink-soft: #fdf2f8;
+  --breakpoint-xs: 26.25rem;
+  --breakpoint-qwide: 68.75rem;
+  --background-image-q: linear-gradient(105deg, #453d89 0%, #c8499a 100%);
+  --background-image-q-soft: linear-gradient(135deg, rgba(69, 61, 137, 0.12), rgba(200, 73, 154, 0.14));
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --animate-hero-bot-float: hero-bot-float 4s ease-in-out infinite;
+}
+
+@keyframes hero-bot-float {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+  100% { transform: translateY(0); }
+}

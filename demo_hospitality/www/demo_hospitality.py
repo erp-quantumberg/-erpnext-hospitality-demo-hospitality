@@ -5,7 +5,7 @@ from functools import lru_cache
 import frappe
 
 from demo_hospitality.accounts_api import demo_enabled
-from demo_hospitality.accounts import DEMO_ACCOUNTS
+from demo_hospitality.frontend_assets import boot_json, frontend_asset_version
 
 
 FALLBACK_SIZE = (1600, 1000)
@@ -85,10 +85,24 @@ def find_screen_image(base_path, name):
 	return None, None
 
 
+CONTACT_URL = "https://www.quantumberg.com/Contact"
+IMAGES_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "public", "images"))
+
+
+def _asset_version(name, folder):
+	path = os.path.join(folder, name)
+	if not os.path.isfile(path):
+		return "0"
+	try:
+		return str(int(os.path.getmtime(path)))
+	except OSError:
+		return "0"
+
+
 def get_context(context):
+	enabled = demo_enabled()
 	context.no_cache = 1
-	context.demo_enabled = demo_enabled()
-	context.demo_roles = DEMO_ACCOUNTS if demo_enabled() else []
+	context.demo_enabled = enabled
 	context.title = "Quantumberg Hospitality | Demo"
 	context.description = "Explore a live Quantumberg hospitality sample hotel: reservations, folios, GST billing, housekeeping, restaurant POS and revenue reporting."
 	screens_path = os.path.abspath(
@@ -100,6 +114,10 @@ def get_context(context):
 	context.hero_width = FALLBACK_SIZE[0]
 	context.hero_height = FALLBACK_SIZE[1]
 	context.hero_asset_version = "0"
+	context.contact_url = CONTACT_URL
+	context.bot_asset_version = _asset_version("qbot.gif", IMAGES_DIR)
+	context.bot_still_asset_version = _asset_version("qbot-still.png", IMAGES_DIR)
+	context.bubble_asset_version = _asset_version("request-demo-bubble-600.png", IMAGES_DIR)
 	if hero_file_path:
 		context.hero_width, context.hero_height = image_size(hero_file_path)
 		context.hero_asset_version = str(int(os.path.getmtime(hero_file_path)))
@@ -126,4 +144,21 @@ def get_context(context):
 			tile["width"], tile["height"] = image_size(file_path)
 			tile["asset_version"] = str(int(os.path.getmtime(file_path)))
 	context.tiles = tiles
+	boot = {
+		"demo_enabled": enabled,
+		"contact_url": CONTACT_URL,
+		"hero_file_name": context.hero_file_name,
+		"hero_file_exists": context.hero_file_exists,
+		"hero_width": context.hero_width,
+		"hero_height": context.hero_height,
+		"hero_asset_version": context.hero_asset_version,
+		"bot_asset_version": context.bot_asset_version,
+		"bot_still_asset_version": context.bot_still_asset_version,
+		"bubble_asset_version": context.bubble_asset_version,
+		"tiles": tiles,
+	}
+	context.boot = boot
+	context.boot_json = boot_json(boot)
+	context.landing_css_version = frontend_asset_version("landing.css")
+	context.landing_js_version = frontend_asset_version("landing.js")
 	return context

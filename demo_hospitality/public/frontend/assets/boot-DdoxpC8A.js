@@ -1,0 +1,1 @@
+import{x as e}from"./vendor-DjFVsZ4z.js";function r(){const t=document.getElementById("demo-boot");if(!t)return{};try{return JSON.parse(t.textContent||"{}")}catch(o){return{}}}function a(){return e(r())}export{a as u};
